@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Checkout Counter System</title>
+    <script src="https://code.jquery.com/jquery-4.0.0.js" integrity="sha256-9fsHeVnKBvqh3FB2HYu7g2xseAZ5MlN6Kz/qnkASV8U=" crossorigin="anonymous"></script>
+
+    <style>
+        body {
+            margin: 0;
+            font-family: Arial;
+            background: #f2f2f2;
+        }
+
+        .header {
+            background: #2d3436;
+            color: white;
+            padding: 15px;
+            text-align: center;
+            font-size: 22px;
+        }
+
+        .container {
+            width: 90%;
+            margin: auto;
+            margin-top: 20px;
+        }
+
+        .section {
+            background: white;
+            padding: 15px;
+            margin-bottom: 20px;
+            border-radius: 10px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.2);
+        }
+
+        .customer-row,
+        .menu-header,
+        .menu-row,
+        .summary-header,
+        .summary-row {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+            padding: 6px;
+        }
+
+        .menu-header,
+        .summary-header {
+            font-weight: bold;
+            border-bottom: 2px solid #2d3436;
+        }
+
+        .item { 
+              width: 140px; 
+        }
+        .price { 
+              width: 60px;
+        }
+        .qty { 
+             width: 70px; 
+        }
+
+        button {
+            background: #0984e3;
+            color: white;
+            border: none;
+            padding: 8px 15px;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+
+        button:hover {
+            background: #74b9ff;
+        }
+
+        input {
+            padding: 6px;
+            border-radius: 5px;
+            border: 1px solid #ccc;
+        }
+
+        .counters {
+            display: flex;
+            gap: 20px;
+        }
+
+        .counter {
+            width: 32%;
+            background: #f1f2f6;
+            padding: 10px;
+            border-radius: 8px;
+            box-shadow: 0 1px 4px rgba(0,0,0,0.2);
+        }
+
+        .counter h3 {
+            text-align: center;
+            background: #2d3436;
+            color: white;
+            padding: 6px;
+            border-radius: 5px;
+        }
+
+        .counter ul {
+            list-style: decimal;
+            padding-left: 20px;
+        }
+
+        .summary-header span,
+        .summary-row span {
+            width: 25%;
+        }
+
+        .msg {
+            color: red;
+            font-weight: bold;
+            margin-top: 5px;
+        }
+    </style>
+</head>
+
+<body>
+
+<div class="header">Checkout Counter System</div>
+
+<div class="container">
+
+    <div class="section">
+        <h2>Customer Details</h2>
+        <div class="customer-row">
+            <span>Name :</span>
+            <input type="text" id="custName">
+
+            <span>Phone :</span>
+            <input type="text" id="custPhone">
+
+            <button id="goMenu">Go to Menu</button>
+        </div>
+        <p id="msgCustomer" class="msg"></p>
+    </div>
+
+    <div class="section" id="menuSection" style="display:none;">
+        <h2>Menu</h2>
+
+        <div class="menu-header">
+            <span class="item">Item</span>
+            <span class="price">Price</span>
+            <span class="qty">Quantity</span>
+        </div>
+
+        <div id="menuBody"></div>
+
+        <br>
+
+        <button id="calcBill">Calculate Bill</button>
+
+        <p>
+            <b>Total:</b> Rs. <span id="total"></span>
+        </p>
+
+        <button id="addCustomerBtn">Add to Counter</button>
+        <p id="msgMenu" class="msg"></p>
+    </div>
+
+    <div class="section counters" id="counterArea"></div>
+
+    <div class="section">
+        <h2>Summary</h2>
+
+        <div class="summary-header">
+            <span>Name</span>
+            <span>Items</span>
+            <span>Total</span>
+            <span>Counter</span>
+        </div>
+
+        <div id="summaryBody"></div>
+    </div>
+
+</div>
+
+<script>
+    class Customer {
+        constructor(name, phone) {
+            this.name = name;
+            this.phone = phone;
+            this.cart = [];
+        }
+
+        addItem(item, qty) {
+            if (qty > 0) {
+                this.cart.push({ item: item, qty: qty });
+            }
+        }
+
+        calculateTotal() {
+            let sum = 0;
+            for (let i = 0; i < this.cart.length; i++) {
+                sum += this.cart[i].item.price * this.cart[i].qty;
+            }
+            return sum;
+        }
+
+        listItems() {
+            let result = "";
+            for (let i = 0; i < this.cart.length; i++) {
+                result += this.cart[i].item.name + "(" + this.cart[i].qty + ")";
+                if (i < this.cart.length - 1) {
+                    result += ", ";
+                }
+            }
+            return result;
+        }
+    }
+
+    class Counter {
+        constructor(id, maxCapacity = 3) {
+            this.id = id;
+            this.queue = [];
+            this.maxCapacity = maxCapacity;
+        }
+
+        addCustomer(customer) {
+            if (this.queue.length < this.maxCapacity) {
+                this.queue.push(customer);
+                return true;
+            }
+            return false;
+        }
+
+        removeCustomer() {
+            return this.queue.shift();
+        }
+
+        getQueueNames() {
+            let names = [];
+            for (let i = 0; i < this.queue.length; i++) {
+                names.push(this.queue[i].name);
+            }
+            return names;
+        }
+    }
+
+    class Checkout {
+        buildMenu(items) {
+            let html = "";
+            for (let i = 0; i < items.length; i++) {
+                html +=
+                    "<div class='menu-row'>" +
+                        "<span class='item'>" + items[i].name + "</span>" +
+                        "<span class='price'>" + items[i].price + "</span>" +
+                        "<input type='number' class='qty' id='q" + i + "' value=''>" +
+                    "</div>";
+            }
+            $("#menuBody").html(html);
+        }
+
+        buildCounters(counters) {
+            let html = "";
+            for (let i = 0; i < counters.length; i++) {
+                html +=
+                    "<div class='counter'>" +
+                        "<h3>Counter " + counters[i].id + "</h3>" +
+                        "<ul id='queue" + counters[i].id + "'></ul>" +
+                        "<button onclick='billingDone(" + counters[i].id + ")'>Billing Done</button>" +
+                    "</div>";
+            }
+            $("#counterArea").html(html);
+        }
+
+        updateQueues(counters) {
+            for (let i = 0; i < counters.length; i++) {
+                let ul = $("#queue" + counters[i].id);
+                ul.html("");
+
+                let names = counters[i].getQueueNames();
+                for (let j = 0; j < names.length; j++) {
+                    ul.append("<li>" + names[j] + "</li>");
+                }
+            }
+        }
+    }
+
+    let items = [
+        { name: "Apple", price: 50 },
+        { name: "Orange", price: 30 },
+        { name: "Carrot", price: 20 },
+        { name: "Beetroot", price: 25 },
+        { name: "Chocolate", price: 80 },
+        { name: "Icecream", price: 60 }
+    ];
+
+    let counters = [
+        new Counter(1),
+        new Counter(2),
+        new Counter(3)
+    ];
+
+    let currentCustomer = null;
+
+    let checkout = new Checkout();
+    checkout.buildMenu(items);
+    checkout.buildCounters(counters);
+
+    $("#goMenu").on("click", function () {
+        let name = $("#custName").val();
+        let phone = $("#custPhone").val();
+
+        if (!name || !phone) {
+            $("#msgCustomer").text("Enter customer details");
+            return;
+        }
+
+        $("#msgCustomer").text("");
+        currentCustomer = new Customer(name, phone);
+        $("#menuSection").show();
+        $("#msgMenu").text("");
+    });
+
+    $("#calcBill").on("click", function () {
+    if (!currentCustomer) return;
+
+    currentCustomer.cart = [];
+
+    for (let i = 0; i < items.length; i++) {
+        let qty = $("#q" + i).val() || 0;
+        currentCustomer.addItem(items[i], qty);
+    }
+
+    $("#total").text(currentCustomer.calculateTotal());
+});
+
+    $("#addCustomerBtn").on("click", function () {
+        if (!currentCustomer) return;
+
+        if (currentCustomer.calculateTotal() === 0) {
+            $("#msgMenu").text("Calculate bill first");
+            return;
+        }
+
+        let minCounter = counters[0];
+        for (let i = 1; i < counters.length; i++) {
+            if (counters[i].queue.length < minCounter.queue.length) {
+                minCounter = counters[i];
+            }
+        }
+
+        if (!minCounter.addCustomer(currentCustomer)) {
+            $("#msgMenu").text("All counters full");
+            return;
+        }
+
+        $("#msgMenu").text("Customer added to Counter " + minCounter.id);
+        checkout.updateQueues(counters);
+
+        currentCustomer = null;
+        $("#menuSection").hide();
+        $("#custName, #custPhone").val("");
+        $("#total").text(0);
+
+        for (let i = 0; i < items.length; i++) {
+            $("#q" + i).val(0);
+        }
+    });
+
+    function billingDone(counterId) {
+        let counter = counters[counterId - 1];
+
+        if (counter.queue.length === 0) {
+            $("#msgMenu").text("No customers in Counter " + counterId);
+            return;
+        }
+
+        let cust = counter.removeCustomer();
+
+        $("#summaryBody").append(
+            "<div class='summary-row'>" +
+                "<span>" + cust.name + "</span>" +
+                "<span>" + cust.listItems() + "</span>" +
+                "<span>" + cust.calculateTotal() + "</span>" +
+                "<span>" + counter.id + "</span>" +
+            "</div>"
+        );
+
+        checkout.updateQueues(counters);
+        $("#msgMenu").text("Customer " + cust.name + " billed at Counter " + counter.id);
+    }
+</script>
+
+</body>
+</html>
